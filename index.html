@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Random Name Wheel</title>
+<style>
+:root{
+  --bg:#0f1220; --panel:#141829; --panel2:#0e1323; --text:#e8f0ff; --muted:#9fb0c8;
+  --accent:#ff4d4d; --ring:#6ec1ff; --good:#22c55e; --warn:#f59e0b; --danger:#ef4444;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+  color:var(--text); background: radial-gradient(1100px 760px at 90% -10%, #1b2337, var(--bg) 60%);
+  display:grid; grid-template-columns: 300px 1fr 320px; gap:12px; padding:12px;
+}
+.panel{background:linear-gradient(180deg,var(--panel),var(--panel2)); border:1px solid #23304a;
+       border-radius:14px; box-shadow:0 10px 30px rgba(0,0,0,.25)}
+aside#left{position:sticky; top:10px; height:calc(100vh - 24px); display:flex; flex-direction:column; gap:12px}
+.block{padding:12px}
+h2,h3{margin:8px 0 10px}
+textarea{width:100%; height:160px; border-radius:10px; border:1px solid #27324b; background:#0b1222; color:var(--text); padding:10px}
+.btn{background:#1b2236; color:var(--text); border:1px solid #2a3656; border-radius:12px; padding:10px 14px; cursor:pointer; font-weight:700}
+.btn:hover{background:#24314f}
+.btn.secondary{background:#10182b}
+.row{display:flex; gap:8px; flex-wrap:wrap}
+main{display:flex; flex-direction:column; align-items:center; gap:10px}
+.stage{position:relative; display:grid; place-items:center; padding:8px}
+#wheel{width:min(92vw,680px); aspect-ratio:1/1; background:#0b1020; border-radius:50%; border:1px solid #22314d}
+.spin-wrap{display:grid; place-items:center}
+#spinBtn{font-size:clamp(18px,3.6vw,28px); padding:14px 28px; border-radius:999px}
+.arrow{
+  position:absolute; top:-8px; left:50%; transform:translateX(-50%);
+  width:0; height:0;
+  border-left:20px solid transparent; border-right:20px solid transparent; border-top:36px solid var(--accent);
+  filter: drop-shadow(0 4px 6px rgba(0,0,0,.55));
+}
+.controls{padding:10px; display:grid; grid-template-columns:1fr 100px 120px auto auto; gap:8px; width:min(980px,98%)}
+.controls input[type="text"], .controls input[type="number"]{
+  background:#0d1422; color:var(--text); border:1px solid #27324b; border-radius:10px; padding:10px;
+}
+.controls input[type="color"]{height:44px; border-radius:10px; border:1px solid #27324b; background:#0d1422}
+.tog{display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted)}
+.share{padding:10px; width:min(980px,98%); display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+input.link{flex:1; min-width:220px; background:#0d1422; color:#bcd3ff; border:1px solid #27324b; border-radius:10px; padding:10px}
+aside#right{position:sticky; top:10px; height:calc(100vh - 24px); overflow:auto; display:flex; flex-direction:column; gap:12px}
+#manager .entry{
+  display:grid; grid-template-columns:1fr 64px 64px 34px; gap:6px; align-items:center; margin-bottom:6px;
+}
+#manager input[type="text"], #manager input[type="number"]{
+  background:#0d1422; color:var(--text); border:1px solid #27324b; border-radius:10px; padding:6px; font-size:13px;
+}
+#manager input[type="color"]{height:30px; border-radius:10px; border:1px solid #27324b}
+
+/* Smooth, visible X button */
+#manager .entry button{
+  height:28px; width:28px; border-radius:50%; border:none; background:#ff4d4d;
+  display:flex; align-items:center; justify-content:center; cursor:pointer;
+  transition: transform 0.15s ease, background 0.2s ease;
+}
+#manager .entry button svg{
+  width:16px; height:16px; fill:#fff;
+}
+#manager .entry button:hover{ background:#ff6b6b; transform:scale(1.2); }
+
+/* Amazon wishlist button */
+#wishlistBtn{
+  display:inline-block; padding:12px 20px; background:#ff9900; color:#fff; border:none; border-radius:12px;
+  font-weight:700; font-size:16px; cursor:pointer; transition: transform 0.2s ease, box-shadow 0.2s ease;
+  text-decoration:none; text-align:center;
+}
+#wishlistBtn:hover{ transform:scale(1.05); box-shadow:0 6px 12px rgba(0,0,0,.35); }
+
+#adslot{height:90px; border:1px dashed #2a3656; border-radius:12px; display:grid; place-items:center; color:#a3c1ea; background:#0b1020; margin:12px}
+
+.backdrop{position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; place-items:center; z-index:20}
+.backdrop.show{display:grid}
+.modal{background:linear-gradient(180deg,var(--panel),#151b2a); border:1px solid #2b3a5f; border-radius:16px; width:min(92vw,560px); padding:18px; text-align:center}
+.modal h2{margin:0 0 10px; font-size: clamp(22px,4vw,30px)}
+.winner{font-size: clamp(26px,5vw,42px); font-weight:900; margin:8px 0 12px}
+.mrow{display:flex; gap:8px; flex-wrap:wrap; justify-content:center}
+.success{border-color:rgba(34,197,94,.35)} .warn{border-color:rgba(245,158,11,.35)} .danger{border-color:rgba(239,68,68,.35)}
+@media (max-width:1200px){ body{grid-template-columns: 1fr; padding:10px} aside#left, aside#right{position:static; height:auto} }
+</style>
+</head>
+<body>
+<aside id="left">
+  <section class="panel block">
+    <h3>📥 Bulk Add</h3>
+    <div style="font-size:13px;color:var(--muted);margin-bottom:6px">
+      One per line. Example: <i>Galatasaray</i>
+    </div>
+    <textarea id="bulkArea" placeholder="Galatasaray"></textarea>
+    <div class="row" style="margin-top:8px">
+      <button class="btn" id="bulkAddBtn">Add All</button>
+      <button class="btn secondary" id="clearAllBtn" title="Remove everything from the wheel">Clear Wheel</button>
+    </div>
+
+    <!-- Amazon Wishlist Button -->
+    <div id="adslot">
+      <a href="https://www.amazon.com.tr/hz/wishlist/ls/JP4ZWX0KRAC2?ref_=wl_share" target="_blank" id="wishlistBtn">🎁 Check My Wishlist!</a>
+    </div>
+  </section>
+</aside>
+
+<main>
+  <h2 style="margin:6px 0 0">🎡 Random Name Wheel</h2>
+  <div class="spin-wrap"><button id="spinBtn" class="btn">▶️ SPIN</button></div>
+  <div class="stage panel" style="width:min(98%, 740px)">
+    <div class="arrow" aria-hidden="true"></div>
+    <canvas id="wheel" width="720" height="720"></canvas>
+  </div>
+
+  <section class="controls panel">
+    <input id="nameInput" type="text" placeholder="Enter a name (e.g., Galatasaray)" autocomplete="off">
+    <input id="colorInput" type="color">
+    <button id="addBtn" class="btn">➕ Add</button>
+    <label class="tog"><input type="checkbox" id="muteToggle"> Mute Sound</label>
+  </section>
+
+  <section class="panel share">
+    <button id="saveBtn" class="btn secondary">💾 Save</button>
+    <button id="loadBtn" class="btn secondary">📂 Load</button>
+    <button id="genLinkBtn" class="btn">🔗 Generate Share Link</button>
+    <input id="shareLink" class="link" readonly placeholder="Share link will appear here...">
+    <button id="copyLinkBtn" class="btn secondary">Copy</button>
+  </section>
+</main>
+
+<aside id="right">
+  <section id="manager" class="panel block">
+    <h3>🧰 Manage Entries</h3>
+    <div id="list"></div>
+  </section>
+</aside>
+
+<div id="backdrop" class="backdrop" role="dialog" aria-modal="true">
+  <div class="modal">
+    <h2>Winner 🎉</h2>
+    <div id="winnerName" class="winner">—</div>
+    <div class="mrow">
+      <button id="rmOne" class="btn success">Remove One</button>
+      <button id="rmAll" class="btn warn">Remove All</button>
+      <button id="keep" class="btn">Keep</button>
+    </div>
+  </div>
+</div>
+
+<audio id="winSound">
+  <source src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_5b2f9a7b58.mp3?filename=success-1-6297.mp3" type="audio/mpeg">
+</audio>
+
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+<script>
+const $ = (s,r=document)=>r.querySelector(s);
+
+let entries=[], spinning=false, startAngle=0;
+const wheel=$("#wheel"), ctx=wheel.getContext("2d"), DPR=Math.min(2,window.devicePixelRatio||1);
+if(DPR!==1){ wheel.width*=DPR; wheel.height*=DPR; ctx.scale(DPR,DPR); }
+
+const nameInput=$("#nameInput"), colorInput=$("#colorInput");
+function brightHex(){ const h=Math.random()*360,s=82+Math.random()*14,l=52+Math.random()*10; return hslToHex(h,s,l); }
+function hslToHex(h,s,l){ s/=100;l/=100;const k=n=>(n+h/30)%12;const a=s*Math.min(l,1-l);const f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));const toHex=x=>Math.round(x*255).toString(16).padStart(2,"0");return `#${toHex(f(0))}${toHex(f(8))}${toHex(f(4))}`;}
+function escapeHTML(s){ return s.replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#039;"}[m])); }
+function seedColor(){ colorInput.value=brightHex(); } seedColor();
+
+function drawWheel(){
+  const W=wheel.width/DPR,H=wheel.height/DPR,cx=W/2,cy=H/2,R=Math.min(W,H)/2-10;
+  ctx.clearRect(0,0,W,H);
+  if(!entries.length){ ctx.save(); ctx.translate(cx,cy); ctx.fillStyle="#0a0f1a"; ctx.beginPath(); ctx.arc(0,0,R,0,Math.PI*2); ctx.fill(); ctx.fillStyle="#9fb0c8"; ctx.font="700 18px Arial"; ctx.textAlign="center"; ctx.fillText("Add names to start",0,6); ctx.restore(); return; }
+  const anglePerSlice = 2*Math.PI/entries.length;
+  let angle = startAngle;
+  for(let i=0;i<entries.length;i++){
+    ctx.save(); ctx.translate(cx,cy);
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.arc(0,0,R,angle,angle+anglePerSlice); ctx.closePath();
+    ctx.fillStyle=entries[i].color||(entries[i].color=brightHex()); ctx.fill();
+    ctx.strokeStyle="rgba(0,0,0,.35)"; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(Math.cos(angle+anglePerSlice)*R,Math.sin(angle+anglePerSlice)*R); ctx.stroke();
+    const mid = angle + anglePerSlice/2; const labelR = Math.max(R*0.6,R-120);
+    ctx.rotate(mid); ctx.translate(labelR,0); ctx.rotate(Math.PI/2); ctx.font=`900 20px Arial`; ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.lineWidth=5; ctx.strokeStyle="rgba(0,0,0,.85)"; ctx.strokeText(entries[i].name,0,0); ctx.fillStyle="#fff"; ctx.fillText(entries[i].name,0,0); ctx.restore();
+    angle+=anglePerSlice;
+  }
+  ctx.save(); ctx.translate(cx,cy); ctx.beginPath(); ctx.arc(0,0,R+10,0,Math.PI*2); ctx.strokeStyle="#2a3656"; ctx.lineWidth=18; ctx.stroke(); ctx.restore();
+}
+
+function spin(){
+  if(spinning || !entries.length) return; spinning=true;
+  const winnerIndex = Math.floor(Math.random()*entries.length);
+  const slices = entries.length;
+  const anglePerSlice = 2*Math.PI/slices;
+  const targetAngle = 3*Math.PI/2 - (winnerIndex+0.5)*anglePerSlice;
+  const spins = 6 + Math.floor(Math.random()*2);
+  const finalAngle = startAngle + spins*2*Math.PI + (targetAngle - startAngle)%(2*Math.PI);
+  const duration = 4000 + Math.random()*1000;
+  const startTime = performance.now();
+  const initialAngle = startAngle;
+
+  function animate(time){
+    const t = Math.min((time-startTime)/duration,1);
+    const eased = 1 - Math.pow(1-t,3);
+    startAngle = initialAngle + (finalAngle-initialAngle)*eased;
+    drawWheel();
+    if(t<1) requestAnimationFrame(animate);
+    else { spinning=false; showWinner(entries[winnerIndex]); }
+  }
+  requestAnimationFrame(animate);
+}
+
+function showWinner(entry){
+  $("#winnerName").textContent=entry.name;
+  $("#backdrop").classList.add("show");
+  const sound=$("#winSound"); if(!$("#muteToggle").checked){ sound.currentTime=0; sound.play(); }
+  confetti({particleCount:200,spread:80,origin:{y:0.4}});
+}
+
+$("#spinBtn").addEventListener("click",spin);
+nameInput.addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); $("#addBtn").click(); } });
+$("#addBtn").addEventListener("click",()=>{ const n=nameInput.value.trim(); if(!n) return; entries.push({name:n,color:colorInput.value}); nameInput.value=""; seedColor(); renderList(); drawWheel(); });
+$("#bulkAddBtn").addEventListener("click",()=>{ const lines=$("#bulkArea").value.split("\n").map(l=>l.trim()).filter(l=>l); for(const line of lines){ entries.push({name:line,color:brightHex()}); } $("#bulkArea").value=""; renderList(); drawWheel(); });
+$("#clearAllBtn").addEventListener("click",()=>{ entries=[]; renderList(); drawWheel(); });
+
+function renderList(){
+  const list=$("#list"); list.innerHTML="";
+  entries.forEach((e,i)=>{
+    const div=document.createElement("div"); div.className="entry";
+    div.innerHTML=`<input type="text" value="${escapeHTML(e.name)}"><input type="color" value="${e.color}"><button title="Remove"><svg viewBox="0 0 24 24"><path d="M18 6 L6 18 M6 6 L18 18" stroke="white" stroke-width="2" stroke-linecap="round"/></svg></button>`;
+    const [nameEl, colorEl, btn] = div.children;
+    nameEl.addEventListener("input",()=>{ e.name=nameEl.value; drawWheel(); });
+    colorEl.addEventListener("input",()=>{ e.color=colorEl.value; drawWheel(); });
+    btn.addEventListener("click",()=>{ entries.splice(i,1); renderList(); drawWheel(); });
+    list.appendChild(div);
+  });
+}
+
+$("#backdrop").addEventListener("click",e=>{ if(e.target===e.currentTarget) e.currentTarget.classList.remove("show"); });
+$("#keep").addEventListener("click",()=>$("#backdrop").classList.remove("show"));
+$("#rmOne").addEventListener("click",()=>{ const winner=$("#winnerName").textContent; const idx=entries.findIndex(e=>e.name===winner); if(idx>=0) entries.splice(idx,1); renderList(); drawWheel(); $("#backdrop").classList.remove("show"); });
+$("#rmAll").addEventListener("click",()=>{ const winner=$("#winnerName").textContent; entries=entries.filter(e=>e.name!==winner); renderList(); drawWheel(); $("#backdrop").classList.remove("show"); });
+
+const LS_KEY="wheel_v44_entries";
+$("#saveBtn").addEventListener("click",()=>{ localStorage.setItem(LS_KEY,JSON.stringify(entries)); flash("Saved!",1000); });
+$("#loadBtn").addEventListener("click",()=>{ const s=localStorage.getItem(LS_KEY); if(!s) return flash("Nothing saved yet.",1000); entries=JSON.parse(s||"[]"); renderList(); drawWheel(); flash("Loaded!",1000); });
+$("#genLinkBtn").addEventListener("click",()=>{ const data=encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(entries))))); $("#shareLink").value=location.origin+location.pathname+"?d="+data; });
+$("#copyLinkBtn").addEventListener("click",()=>{ $("#shareLink").select(); document.execCommand("copy"); flash("Copied!",1000); });
+
+function flash(msg,timeout=1000){ const div=document.createElement("div"); div.textContent=msg; div.style.cssText="position:fixed;top:10px;left:50%;transform:translateX(-50%);background:#1f2a4b;color:#fff;padding:10px 20px;border-radius:12px;z-index:50"; document.body.appendChild(div); setTimeout(()=>div.remove(),timeout); }
+
+drawWheel();
+</script>
+</body>
+</html>
